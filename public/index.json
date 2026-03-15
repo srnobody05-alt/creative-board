@@ -1,0 +1,95 @@
+// ------------- JS FUNCTIONS ----------------
+async function loadImages(){
+  const res = await fetch('/images');
+  const images = await res.json();
+  const grid = document.getElementById('grid');
+  grid.innerHTML='';
+  images.forEach(img=>{
+    const card=document.createElement('div');
+    card.className='card';
+    card.innerHTML=`
+      <img src="/uploads/${img.filename}">
+      <div class="info">
+        <b>${img.title}</b>
+        Rating: <span id="rating-${img.id}">${img.rating.toFixed(1)}</span> (${img.votes})<br>
+        <button onclick="rate(${img.id},1)">⭐</button>
+        <button onclick="download('/uploads/${img.filename}')">Download</button>
+        <div>
+          <textarea id="comment-${img.id}" placeholder="Komment qo'shish"></textarea>
+          <button onclick="comment(${img.id})">Send</button>
+          <div id="comments-${img.id}"></div>
+        </div>
+      </div>`;
+    grid.appendChild(card);
+    loadComments(img.id);
+  });
+}
+
+async function upload() {
+  const file = document.getElementById('file').files[0];
+  if(!file){ alert('Rasm tanlang!'); return; }
+  const title = document.getElementById('title').value;
+  const tags = document.getElementById('tags').value;
+  const category = document.getElementById('category').value;
+
+  const formData = new FormData();
+  formData.append('image', file);
+  formData.append('title', title);
+  formData.append('tags', tags);
+  formData.append('category', category);
+
+  const res = await fetch('/upload', {
+    method: 'POST',
+    body: formData
+  });
+
+  if(!res.ok) alert('Upload xato yuz berdi!');
+  else {
+    document.getElementById('file').value = '';
+    document.getElementById('title').value = '';
+    document.getElementById('tags').value = '';
+    document.getElementById('category').value = '';
+    loadImages();
+  }
+}
+
+async function rate(id,value){
+  const res = await fetch('/rate',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({id,value})
+  });
+  const data = await res.json();
+  document.getElementById(`rating-${id}`).innerText = data.rating.toFixed(1);
+}
+
+function download(url){
+  const a=document.createElement('a');
+  a.href=url;
+  a.download=url.split('/').pop();
+  a.click();
+}
+
+async function comment(id){
+  const text=document.getElementById(`comment-${id}`).value;
+  if(!text) return;
+  await fetch('/comment',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({id,text})
+  });
+  document.getElementById(`comment-${id}`).value='';
+  loadComments(id);
+}
+
+async function loadComments(id){
+  const res = await fetch(`/comments/${id}`);
+  const comments = await res.json();
+  const div = document.getElementById(`comments-${id}`);
+  div.innerHTML='';
+  comments.forEach(c=>{ div.innerHTML += `<p>${c.text}</p>` });
+}
+
+// event listener for upload
+document.getElementById('uploadBtn').addEventListener('click', upload);
+window.onload = loadImages;
